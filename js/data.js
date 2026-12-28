@@ -29,5 +29,5 @@ export const quotes = [
     { character: 'Amon Koutarou', color: '#f59e0b', quote: 'Investigadores como eu existem para proteger os humanos.' },
     { character: 'Urie', color: '#94a3b8', quote: 'Vamos nos tornar terroristas, beleza?' },
     { character: 'Eto Yoshimura', color: '#22c55e', quote: 'O pássaro sai do ovo. O ovo é o mundo. Para nascer, deve-se primeiro destruir um mundo.' },
-    { character: 'Yoshimura', color: '#a8a29e', quote: 'Os fortes devoram os fracos. É a lei absoluta do mundo.' }
+    { character: 'Yoshimura', color: '#a8a29e', quote: 'Viver é pecar sem parar. A vida é o próprio mal.' }
 ];

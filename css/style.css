@@ -235,14 +235,15 @@ footer .font-jp { color: var(--iris); font-weight: 800; }
 .player-toggle { position: absolute; right: 0; bottom: 0; width: 44px; height: 38px; display: grid; place-items: center; color: var(--ash); }
 .player-toggle:hover { color: var(--paper); }
 .player-toggle svg { width: 16px; height: 16px; transition: transform .4s var(--out); }
-/* recolhido: capa, play e a seta para abrir de novo */
-.music-player.collapsed { width: auto; grid-template-columns: 44px 44px 34px; padding: 5px; column-gap: 5px; }
-.music-player.collapsed .player-controls { grid-column: 2; grid-row: 1; }
-.music-player.collapsed .player-cover { width: 44px; height: 44px; }
-.music-player.collapsed :is(.player-info, #player-prev, #player-next, .player-progress, .player-volume) { display: none; }
-.music-player.collapsed .player-btn-play { width: 44px; height: 44px; }
-.music-player.collapsed .player-toggle { position: static; grid-column: 3; grid-row: 1; width: 34px; height: 44px; }
-.music-player.collapsed .player-toggle svg { transform: rotate(180deg); }
+/* recolhido: só a capa com o equalizador; tocar nela abre o player */
+.music-player.collapsed { width: 46px; padding: 1px; display: block; }
+.music-player.collapsed > :not(.player-cover, .player-visualizer, .player-toggle) { display: none; }
+.music-player.collapsed .player-cover { display: block; width: 44px; height: 44px; opacity: .55; transition: opacity .4s; }
+.music-player.collapsed.playing .player-cover, .music-player.collapsed:hover .player-cover { opacity: 1; }
+.music-player.collapsed .player-visualizer { position: absolute; right: 1px; bottom: 1px; height: 14px; padding: 3px; }
+.music-player.collapsed .player-visualizer > * { width: 2px; }
+.music-player.collapsed .player-toggle { inset: 0; width: 100%; height: 100%; }
+.music-player.collapsed .player-toggle svg { display: none; }
 
 /* ---------- ritual ---------- */
 .darken-overlay { position: fixed; inset: 0; z-index: 9990; background: radial-gradient(ellipse at 60% 45%, rgba(16, 0, 5, .80), rgba(0, 0, 0, .96)); opacity: 0; pointer-events: none; transition: opacity .8s ease; }
@@ -328,6 +329,8 @@ html[data-motion="soft"] .glitch-overlay { display: none; }
     .dossier-sheet { left: calc(var(--face) / 2 - min(45vw, 200px)); top: 100%; width: min(90vw, 400px); height: auto; min-height: 384px; padding: 22px 22px 16px; transform-origin: 50% 0; transform: rotateX(calc(-96deg * var(--amp))); }
     .dossier-sheet::before { background: linear-gradient(rgba(20, 3, 10, .55), transparent 9%); }
     .dossier-img img { object-position: 50% 6%; }
+    .dossier-img img[src*="kaneki"] { object-position: 50% 20%; }
+    .dossier-img img[src*="eto"] { object-position: 50% 42%; }   /* o rosto dela fica mais baixo na foto */
     .card-kanji { left: auto; right: -14px; bottom: -6px; font-size: 7rem; }
     .card-title { font-size: 2rem; }
     .card-desc { margin-top: .8rem; }
