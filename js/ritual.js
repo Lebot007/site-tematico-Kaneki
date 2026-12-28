@@ -185,18 +185,30 @@ function linkGeometry() {
 }
 
 /* ---------- trilho ---------- */
-function buildTrack(hw, K) {
+/* `C` é a escala da centopeia: 1 em tela larga, menor em tela estreita para ela caber
+   inteira. O trilho é calculado em unidades dela; `C` volta a multiplicar no envio. */
+function buildTrack(hw, K, C, slim) {
     const s = K.h / 8.4, X = (x) => K.x + x * s, Y = (y) => K.y + y * s, Z = (z) => z * Math.max(s, 0.75);
     const front = [0, 0.1, 1];
-    const pts = [
-        [-hw - 9, -4.6, 0.6, ...front], [-hw - 3, -3.6, 0.7, ...front], [-hw * 0.72, -1.5, 0.9, ...front],
+    const inside = (x) => clamp(x, -hw * 0.8, hw * 0.8);
+    /* tela em pé: cruza por baixo, enrola no corpo e sai por cima, sobre a lua, sempre dentro do quadro */
+    const pts = slim ? [
+        [-hw - 9 * C, -0.6, 0.6, ...front], [-hw - 3 * C, -0.9, 0.7, ...front], [-hw * 0.62, -1.7, 0.9, ...front], [-hw * 0.34, -3.0, 1.0, ...front],
+        [hw * 0.12, -3.75, 1.2, 0, 0, 1], [inside(X(1.7)), -3.0, 1.2, 0.3, 0, 1], [inside(X(2.35)), Y(-0.9), Z(0.1), 1, 0, 0.1],
+        [X(0.4), Y(-0.5), Z(-1.5), 0, 0, -1], [inside(X(-2.35)), Y(0.0), Z(-0.1), -1, 0, 0.1], [X(-0.5), Y(0.05), Z(1.4), -0.1, 0, 1],
+        [inside(X(2.2)), Y(0.9), Z(0.6), 1, 0.2, 0.5], [inside(X(1.9)), Y(2.9), Z(-1.1), 0.5, 0.5, -0.8], [X(-0.5), Y(4.1), Z(-0.8), 0, 1, 0.2],
+        [-hw * 0.58, 2.3, 0.1, -0.3, 0.3, 1], [-hw * 0.52, 3.4, 0.5, ...front], [hw * 0.05, 3.9, 0.7, ...front], [hw * 0.6, 3.3, 0.8, ...front],
+        [hw + 2 * C, 3.0, 0.9, ...front], [hw + 8 * C, 3.2, 0.9, ...front], [hw + 18 * C, 3.4, 0.9, ...front]
+    ] : [
+        [-hw - 9 * C, -4.6, 0.6, ...front], [-hw - 3 * C, -3.6, 0.7, ...front], [-hw * 0.72, -1.5, 0.9, ...front],
         [Math.min(-hw * 0.34, X(-4.6)), -0.6, 0.8, ...front], [Math.min(-hw * 0.06, X(-3.5)), -2.8, 0.7, ...front],
         [X(-1.9), Y(-2.9), Z(1.25), -0.25, 0, 1], [X(0.5), Y(-2.1), Z(1.6), 0.1, 0, 1], [X(2.35), Y(-1.2), Z(0.25), 1, 0, 0.1],
         [X(0.4), Y(-0.6), Z(-1.5), 0, 0, -1], [X(-2.35), Y(0.0), Z(-0.1), -1, 0, 0.1], [X(-0.5), Y(0.15), Z(1.55), -0.1, 0, 1],
         [X(2.2), Y(1.0), Z(0.6), 1, 0.2, 0.5], [X(1.9), Y(2.9), Z(-1.1), 0.5, 0.5, -0.8], [X(-0.6), Y(4.2), Z(-0.9), 0, 1, 0],
         [X(-2.9), Y(3.5), Z(0.9), -0.4, 0.5, 1], [X(-4.6), Y(1.7), 2.6, 0, 0.2, 1],
-        [Math.min(-hw * 0.45, X(-5)), 0.0, 4.6, 0, 0.3, 1], [-hw * 1.1, -2.0, 6.6, 0, 0.3, 1], [-hw - 6, -4.5, 8.2, 0, 0.3, 1], [-hw - 16, -7, 9, 0, 0.3, 1]
+        [Math.min(-hw * 0.45, X(-5)), 0.0, 4.6 * C, 0, 0.3, 1], [-hw * 1.1, -2.0, 6.6 * C, 0, 0.3, 1], [-hw - 6 * C, -4.5, 8.2 * C, 0, 0.3, 1], [-hw - 16 * C, -7, 9 * C, 0, 0.3, 1]
     ];
+    for (const q of pts) { q[0] /= C; q[1] /= C; q[2] /= C; }
     const M = 900, pos = [], arc = [0], up = [];
     for (let i = 0; i <= M; i++) {
         const q = spline(pts, i / M, []); pos.push([q[0], q[1], q[2]]); up.push(V.norm([q[3], q[4], q[5]]));
@@ -240,13 +252,14 @@ export function createRitual(canvas, figure, fx) {
         const aspect = stage.box[0] / stage.box[1], hw = H / 2 * aspect, slim = aspect < 0.9;
         const h = slim ? 6.9 : Math.min(8.7, H * 0.87), w = h * 684 / 825;
         const K = { h, w, x: slim ? hw - w * 0.42 : hw - w * 0.5 - Math.min(0.5, hw * 0.05), y: -5 + h / 2 };
-        layout = { aspect, hw, K, slim }; track = buildTrack(hw, K);
+        const C = clamp(0.30 + 0.105 * hw, 0.52, 1);
+        layout = { aspect, hw, K, slim, C }; track = buildTrack(hw, K, C, slim);
     }
 
-    const legData = (o, a, b, c, e, r, k) => { const d = stage.res.limbs.data; d.set(a, o); d.set(b, o + 3); d.set(c, o + 6); d.set(e, o + 9); d[o + 12] = r; d[o + 13] = k; };
+    const legData = (o, a, b, c, e, r, k) => { const d = stage.res.limbs.data; d.set(a, o); d.set(b, o + 3); d.set(c, o + 6); d.set(e, o + 9); d[o + 12] = r; for (let i = 0; i < 13; i++) d[o + i] *= layout.C; d[o + 13] = k; };
 
     function centipede(head) {
-        const { plates, limbs, head: hd } = stage.res, F = plates.floats, G = limbs.floats, amp = fx.amp;
+        const C = layout.C, { plates, limbs, head: hd } = stage.res, F = plates.floats, G = limbs.floats, amp = fx.amp;
         const spine = [];
         for (let i = 0; i <= SEG; i++) {
             const s = head - (i + 0.9) * PITCH, f = track.at(s), wob = Math.sin(t * 7 - i * 0.55) * 0.055 * (0.3 + i / SEG) * (0.4 + 0.6 * amp);
@@ -259,9 +272,11 @@ export function createRitual(canvas, figure, fx) {
             const f = spine[i], prev = i ? spine[i - 1].p : H0.p, T = V.norm(V.sub(prev, spine[i + 1].p)), k = size(i), long = i % 2 ? 1.10 : 0.90;
             const p = V.add(f.p, f.U, 0.02 * k), o = i * F, d = plates.data;
             d.set(p, o); d.set(T, o + 3); d.set(f.U, o + 6); d[o + 9] = 0.40 * k; d[o + 10] = 0.215 * k; d[o + 11] = PITCH * long * 1.06; d[o + 12] = i; d[o + 13] = 0;
+            for (const j of [0, 1, 2, 9, 10, 11]) d[o + j] *= C;
         }
         plates.upload(SEG);
-        hd.data.set([...V.add(H0.p, H0.U, 0.03), ...H0.T, ...H0.U, 0.40, 0.19, 0.56, 0, 1]); hd.upload(1);
+        hd.data.set([...V.add(H0.p, H0.U, 0.03), ...H0.T, ...H0.U, 0.40, 0.19, 0.56, 0, 1]); for (const j of [0, 1, 2, 9, 10, 11]) hd.data[j] *= C;
+        hd.upload(1);
 
         /* pernas: apoio (pé parado no mundo) em 62% do ciclo, lançamento no resto */
         const stride = 1.35, duty = 0.62; let n = 0;
@@ -295,7 +310,7 @@ export function createRitual(canvas, figure, fx) {
         }
         limbs.upload(n);
 
-        for (let i = 0; i < SN; i++) { const f = i ? spine[Math.min(i - 1, SEG)] : H0; shadow.set(f.p, i * 4); shadow[i * 4 + 3] = 0.44 * size(Math.max(i - 1, 0)); }
+        for (let i = 0; i < SN; i++) { const f = i ? spine[Math.min(i - 1, SEG)] : H0; shadow.set(f.p, i * 4); shadow[i * 4 + 3] = 0.44 * size(Math.max(i - 1, 0)); for (let j = 0; j < 4; j++) shadow[i * 4 + j] *= C; }
         return { spine, H0, n, size };
     }
 
@@ -329,8 +344,9 @@ export function createRitual(canvas, figure, fx) {
     function feeler(prog, points, radius, mode) {
         const gl = stage.gl, tmp = [];
         for (let i = 0; i < TUBE_N; i++) { const v = i / (TUBE_N - 1); spline(points, v, tmp); P[i * 4] = tmp[0]; P[i * 4 + 1] = tmp[1]; P[i * 4 + 2] = tmp[2]; P[i * 4 + 3] = radius(v); }
+        for (let i = 0; i < TUBE_N * 4; i++) P[i] *= layout.C;
         transport(P, N); gl.uniform4fv(prog.uP, P); gl.uniform3fv(prog.uN, N); gl.uniform1f(prog.uMode, mode); stage.res.tube.draw();
-        if (!mode) { gl.uniform1f(prog.uHull, 0.02); stage.res.tube.draw(); gl.uniform1f(prog.uHull, 0); }
+        if (!mode) { gl.uniform1f(prog.uHull, 0.02 * layout.C); stage.res.tube.draw(); gl.uniform1f(prog.uHull, 0); }
     }
 
     const api = {
@@ -372,7 +388,7 @@ export function createRitual(canvas, figure, fx) {
             /* centopeia: arranca, percorre e acelera na saída */
             gl.disable(gl.BLEND); gl.depthMask(true);
             /* cada peça é desenhada duas vezes: corpo e contorno de tinta (casco invertido) */
-            const inked = (u, draw, w = 0.026) => { gl.uniform1f(u.uHull, 0); draw(); gl.uniform1f(u.uHull, w); draw(); };
+            const inked = (u, draw, w = 0.026) => { gl.uniform1f(u.uHull, 0); draw(); gl.uniform1f(u.uHull, w * layout.C); draw(); };
             u = common(R.shell.use()); inked(u, () => R.plates.draw(SEG));
             u = common(R.skull.use()); inked(u, () => R.head.draw(1));
             u = common(R.limbP.use()); inked(u, () => R.limbs.draw(c.n), 0.022);
