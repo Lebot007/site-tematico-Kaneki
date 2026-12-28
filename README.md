@@ -8,9 +8,9 @@
 
 **[▶ Ver no ar: lebot.vercel.app](https://lebot.vercel.app/)**
 
-Portfólio pessoal com a estética de Tokyo Ghoul — cinemática de entrada,
-centopeia procedural em Canvas2D, player de música, flor higanbana interativa
-e carrossel de dossiês dos personagens.
+Portfólio pessoal com a estética de Tokyo Ghoul — entrada que se rasga, kagune 3D
+atravessando o nome, centopeia 3D em traço de anime, player de música, flor
+higanbana interativa e dossiês dos personagens.
 
 </div>
 
@@ -20,35 +20,42 @@ e carrossel de dossiês dos personagens.
 
 | Mecânica | Descrição |
 |---|---|
-| **1000-7** | Segure/clique no contador do herói: correntes de ferro, glitch, o Kaneki surge na tela e uma **centopeia procedural (Canvas2D)** atravessa a página |
-| **Centopeia procedural** | Cinemática própria: mola de espaçamento, onda de dois harmônicos, marcha metacrônica das pernas, timestep fixo de 120 Hz (idêntico em telas de 60/90/120/144 Hz). Visual original do site, preservado |
-| **Flor higanbana** | Clique troca a frase (fila embaralhada, sem repetição) e a cor da flor muda conforme o personagem — 22 frases de 12 personagens |
-| **Player de música** | 3 faixas com capa, visualizador, seek, volume, prev/next, atalhos de teclado (`Space`, `Ctrl+←/→`) e modo recolhido |
-| **Dossiês** | Carrossel de 5 personagens com swipe/teclado/scroll horizontal, profundidade circular e pré-decodificação de imagens |
-| **Modo de movimento** | Botão no HUD liga/desliga as animações com persistência local (`lebot:motion:v2`) — independente das configurações do dispositivo |
+| **1000-7** | Clique ou segure no contador: a lua vermelha surge, as correntes prendem o Kaneki e uma **centopeia 3D** dá a volta no corpo dele, passando por trás e pela frente |
+| **Kagune** | Quatro tentáculos rinkaku em 3D atravessam o nome, projetam sombra nas letras e seguem o ponteiro |
+| **Flor higanbana** | Flor 3D: o toque troca a frase (fila embaralhada, sem repetição) e a cor muda conforme o personagem — 22 frases |
+| **Dossiês** | 5 personagens num arco 3D; o ativo abre a ficha como uma pasta. Arraste, teclado, setas e rolagem horizontal |
+| **Player de música** | 3 faixas com capa, visualizador, seek, volume, prev/next, atalhos (`Space`, `Ctrl+←/→`) e modo recolhido automático ao rolar |
+| **Amenizar efeitos** | Botão do site que só reduz a amplitude dos movimentos (`lebot:motion:v3`). Nada é desligado, e as animações não dependem das configurações do aparelho |
 
-## 🎯 Otimizações
+## 🎯 Desempenho
 
-- **Centopeia com sprites pré-assados**: cada tergito e a cabeça são desenhados 1× em canvas offscreen (MDN: evitar `shadowBlur`/gradientes por frame); o loop por frame vira `clearRect` + ~36 `drawImage` + 1 stroke
-- **Sem Three.js**: a versão WebGL foi aposentada — o site não baixa mais ~800 KB de motor 3D
-- **Vídeo de fundo pausado durante a cena do 1000-7** (o pico de GPU/CPU) e em aba oculta; governador de FPS degrada vídeo/tier quando a média cai
-- **Tiers de dispositivo**: full / lite / mini conforme CPU e memória (brasas, parallax e reveals se adaptam)
-- **Compositor-only**: animações contínuas usam apenas `transform`/`opacity`; pausa por `IntersectionObserver` e aba oculta
-- **Vídeo AV1 1080p** com fallback H.264 para Safari antigo; assets WebP nas imagens
-- **Acessibilidade**: alvos de 44px, foco visível, `aria-pressed`, toasts com `role=status`
+- **Motor WebGL2 próprio** (`js/gl.js`), sem Three.js: malhas instanciadas, tubo calculado na placa de vídeo e sombra num mapa pequeno
+- **Teto de pixels** por cena: telas 4K e celulares densos não multiplicam o custo
+- **Governador de FPS**: se o aparelho não acompanha, cai a resolução do 3D. O vídeo e as animações nunca param
+- **Vídeo AV1 1080p** só quando o aparelho o decodifica por hardware; nos demais, H.264 720p
+- **Só `transform` e `opacity`** nas animações contínuas; cenas fora da tela não são desenhadas
+- **Fontes próprias** recortadas para os caracteres usados e imagens em WebP
+- **Todos os aparelhos**: celular em pé e deitado, tablet, notebook, ultrawide e 4K, com áreas seguras do iPhone e alvos de toque de 44px
 
 ## 🧱 Stack
 
-HTML/CSS/JS puro (sem build) · GSAP + ScrollTrigger · Lenis · Tailwind compilado estaticamente · Vercel
+HTML/CSS/JS puro em módulos ES (sem build) · WebGL2 · GSAP + ScrollTrigger · Lenis · Vercel
 
 ## 📂 Estrutura
 
 ```
-index.html          — tudo-em-um: marcação, estilos e motores de animação
-tailwind.css        — utilitários Tailwind compilados estaticamente
-vendor/             — libs self-hosted e pinadas (GSAP, ScrollTrigger, Lenis)
-*.mp3 / *.webp / *  — mídia do site (áudio, vídeo, capas, perfis)
-LICENSE             — MIT (código) + notas de licenças de terceiros
+index.html          — marcação
+css/style.css       — estilos
+js/main.js          — orquestração, rolagem e botão de efeitos
+js/gl.js            — motor WebGL2
+js/hero.js          — kagune no nome
+js/flower.js        — higanbana
+js/ritual.js        — cena do 1000-7 (centopeia, correntes, lua)
+js/carousel.js      — dossiês        js/player.js — música
+js/video.js         — vídeo de fundo js/data.js   — frases e fichas
+fonts/ img/         — fontes (Shippori Mincho e Zen Kaku Gothic New, licença OFL) e retratos
+vendor/             — GSAP, ScrollTrigger e Lenis, com versão fixa
+*.mp3 / *.mp4 / *   — mídia do site
 ```
 
 ## 🚀 Rodando localmente
