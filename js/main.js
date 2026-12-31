@@ -77,15 +77,24 @@ document.querySelectorAll('.cut').forEach((h) => {
     for (const c of ['a', 'b']) { const s = document.createElement('span'); s.className = 'cut-half ' + c; s.setAttribute('aria-hidden', 'true'); s.textContent = text; h.append(s); }
     const b = document.createElement('i'); b.className = 'cut-blade'; h.append(b);
     h.classList.add('waiting');
-    ScrollTrigger.create({ trigger: h, start: 'top 84%', once: true, onEnter: () => { h.classList.add('done'); setTimeout(() => h.classList.remove('waiting'), 330); } });
+    ScrollTrigger.create({ trigger: h, start: 'bottom 98%', once: true, onEnter: () => { h.classList.add('done'); setTimeout(() => h.classList.remove('waiting'), 330); } });
 });
 
 /* ---------- entrada nas seções: cada uma tem o seu gesto ---------- */
+/* a ficha espera o retrato chegar: antes ela ficava na tela sozinha */
+$('carousel').classList.add('waiting');
+ScrollTrigger.create({ trigger: '#carousel', start: 'top 72%', once: true, onEnter: () => $('carousel').classList.remove('waiting') });
 carousel.cards.forEach((c, i) => {
-    /* os arquivos são distribuídos como cartas sobre a mesa */
+    /* os arquivos são distribuídos como cartas sobre a mesa. A transição do ponteiro fica de fora
+       até o clearProps: ligada, ela recomeça a cada quadro e atrasa o que o GSAP escreve */
+    c.firstElementChild.style.transition = 'none';
     gsap.from(c.firstElementChild, { yPercent: 70, rotationZ: (i - 2) * 9, z: 500, autoAlpha: 0, duration: 1.1, ease: 'expo.out', delay: [0, 0.12, 0.3, 0.36, 0.18][i], clearProps: 'all', scrollTrigger: { trigger: '#carousel', start: 'top 72%', once: true } });
 });
-gsap.from('.link-row', { rotationX: -75, y: 60, z: -200, autoAlpha: 0, transformOrigin: '50% 0%', duration: 1, ease: 'expo.out', stagger: 0.08, clearProps: 'all', scrollTrigger: { trigger: '.link-list', start: 'top 82%', once: true } });
+/* cada conexão abre no instante em que encosta na tela; as que chegam juntas saem em cascata */
+const rowsIn = new IntersectionObserver((es) => es.filter((e) => e.isIntersecting).forEach(({ target: r }, i) => {
+    rowsIn.unobserve(r); r.style.setProperty('--i', i); r.classList.replace('waiting', 'done');
+}));
+document.querySelectorAll('.link-row').forEach((r) => { r.classList.add('waiting'); rowsIn.observe(r); });
 document.querySelectorAll('.link-label').forEach((l) => {
     const text = l.textContent; l.textContent = '';
     const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = text; l.append(sr);
@@ -142,13 +151,13 @@ if (mouse) {
 }
 
 /* ---------- Discord ---------- */
-const discord = $('discord-card');
+const discord = $('discord-card'); let copiedTimer = 0;
 async function copy() {
     const name = discord.dataset.username;
     try { await navigator.clipboard.writeText(name); } catch {
         const ta = document.createElement('textarea'); ta.value = name; body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
     }
-    discord.classList.add('copied'); navigator.vibrate?.(30); setTimeout(() => discord.classList.remove('copied'), 1500);
+    discord.classList.add('copied'); navigator.vibrate?.(30); clearTimeout(copiedTimer); copiedTimer = setTimeout(() => discord.classList.remove('copied'), 1500);
 }
 discord.addEventListener('click', copy);
 discord.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); copy(); } });
@@ -156,7 +165,7 @@ discord.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 
 /* ---------- ritual do 1000-7 ---------- */
 const cv = $('centipede-canvas'), figure = $('kaneki-img'), glitchEl = $('glitch-overlay');
 let ritual = null, loading = null, playing = false;
-const loadRitual = () => (loading ??= Promise.all([import('./ritual.js'), figure.decode().catch(() => {})]).then(([m]) => { ritual = m.createRitual(cv, figure, fx); return ritual; }).catch((e) => { console.warn('[ritual]', e); return null; }));
+const loadRitual = () => (loading ??= Promise.all([import('./ritual.js'), figure.decode().catch(() => {})]).then(([m]) => m.createRitual(cv, figure, fx)).then((r) => { ritual = r; return r; }).catch((e) => { console.warn('[ritual]', e); return null; }));
 const glitch = () => { glitchEl.classList.remove('active'); void glitchEl.offsetWidth; glitchEl.classList.add('active'); };
 async function trigger() {
     if (playing) return; playing = true;

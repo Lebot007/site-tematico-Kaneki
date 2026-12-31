@@ -5,7 +5,7 @@
    Anatomia (Scolopendra): placas dorsais alternando longas e curtas, dois sulcos
    dorsais, forcípulas, antenas articuladas e o último par de pernas arrastado.
    Marcha: cada pé fica plantado num ponto do trilho e só depois é lançado adiante. */
-import { V, SHADE, Stage, TUBE_N, TUBE_VS, camera, clamp, mesh, program, smooth, spline, surface, texture, transport, tubeMesh, shadowMap } from './gl.js';
+import { V, SHADE, Stage, TUBE_N, TUBE_VS, camera, clamp, compile, context, mesh, program, smooth, spline, surface, texture, transport, tubeMesh, shadowMap, shadowSource } from './gl.js';
 
 const SEG = 27, PITCH = 0.43, LEGS = SEG - 2, SN = 28, H = 10;
 const LINK = 0.40, MAXLINK = 260;
@@ -231,16 +231,21 @@ function buildTrack(hw, K, C, slim) {
     return { at, total };
 }
 
-export function createRitual(canvas, figure, fx) {
+const SHADERS = {
+    shell: [INST_VS, SHELL_FS], skull: [INST_VS, HEAD_FS], chain: [INST_VS, CHAIN_FS], limbP: [LIMB_VS, LIMB_FS],
+    feeler: [TUBE_VS, FEELER_FS], moon: [QUAD_VS, MOON_FS], fig: [QUAD_VS, FIG_FS]
+}, CAST = { count: SN, w: 208, h: 256 };
+
+export async function createRitual(canvas, figure, fx) {
+    const ahead = context(canvas); if (ahead) await compile(ahead, [...Object.values(SHADERS), shadowSource(CAST)]);
     const stage = new Stage(canvas, (gl) => {
         const quad = { uv: [0, 0, 1, 0, 0, 1, 1, 1], idx: [0, 1, 2, 2, 1, 3] }, rig = [3, 3, 3, 3, 2];
         const limb = surface(24, 7, (u, v) => [u, v, 0]);
         return {
-            shell: program(gl, INST_VS, SHELL_FS), skull: program(gl, INST_VS, HEAD_FS), chain: program(gl, INST_VS, CHAIN_FS),
-            limbP: program(gl, LIMB_VS, LIMB_FS), feeler: program(gl, TUBE_VS, FEELER_FS), moon: program(gl, QUAD_VS, MOON_FS), fig: program(gl, QUAD_VS, FIG_FS),
+            ...Object.fromEntries(Object.entries(SHADERS).map(([k, src]) => [k, program(gl, ...src)])),
             plates: mesh(gl, plateGeometry(), rig, SEG), head: mesh(gl, headGeometry(), rig, 1), links: mesh(gl, linkGeometry(), rig, MAXLINK),
             limbs: mesh(gl, { uv: limb.uv, idx: limb.idx }, [3, 3, 3, 3, 2], LEGS * 2 + 4), tube: tubeMesh(gl, 60, 8), quad: mesh(gl, quad),
-            map: shadowMap(gl, { count: SN, w: 208, h: 256 }), tex: figure.naturalWidth ? texture(gl, figure) : null
+            map: shadowMap(gl, CAST), tex: figure.naturalWidth ? texture(gl, figure) : null
         };
     }, { watch: false, budget: 1.7e6 });
     if (!stage.gl) return null;

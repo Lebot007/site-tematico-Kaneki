@@ -74,7 +74,7 @@ float contact(vec3 p, vec4 s[SN], int stepN){
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';
 
-export function program(gl, vs, fs) {
+function link(gl, vs, fs) {
     const mk = (type, src) => {
         const s = gl.createShader(type);
         gl.shaderSource(s, HEAD + src); gl.compileShader(s);
@@ -82,6 +82,21 @@ export function program(gl, vs, fs) {
     };
     const p = gl.createProgram(), a = mk(gl.VERTEX_SHADER, vs), b = mk(gl.FRAGMENT_SHADER, fs);
     gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
+    return { p, a, b };
+}
+
+const early = new WeakMap();   // contexto -> programas adiantados por `compile`, achados pelo código-fonte
+/** Compila em segundo plano. Perguntar o resultado cedo demais congela a página até a placa
+    terminar; aqui todos vão de uma vez e a espera não trava. `program` depois só recolhe. */
+export async function compile(gl, pairs) {
+    const ext = gl.getExtension('KHR_parallel_shader_compile'); if (!ext) return;
+    const list = new Map(pairs.map(([vs, fs]) => [vs + fs, link(gl, vs, fs)]));
+    while ([...list.values()].some(({ p }) => !gl.isContextLost() && !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 30));
+    if (!gl.isContextLost()) early.set(gl, list);
+}
+
+export function program(gl, vs, fs) {
+    const { p, a, b } = early.get(gl)?.get(vs + fs) || link(gl, vs, fs); early.get(gl)?.delete(vs + fs);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
         throw new Error('shader: ' + (gl.getShaderInfoLog(a) || '') + (gl.getShaderInfoLog(b) || '') + gl.getProgramInfoLog(p));
     }
@@ -194,8 +209,7 @@ export function texture(gl, source, old) {
 
 /** Sombra de contato (r) e brilho (g) num mapa pequeno: a conta por segmento sai do
     pixel da tela, que passa a fazer uma leitura de textura só. */
-export function shadowMap(gl, { count, step = 99, glow = false, w = 320, h = 160 }) {
-    const pass = program(gl, `
+export const shadowSource = ({ count, step = 99, glow = false }) => [`
 layout(location=2) in vec2 uv; uniform vec4 uRect; out vec3 vP; void main(){ vP=vec3(uRect.xy+uv*uRect.zw,0.); gl_Position=vec4(uv*2.-1.,0.,1.); }`, `
 #define SN ${count}
 in vec3 vP; out vec4 o; uniform vec4 uSh[SN]; uniform float uS; ${SHADE}
@@ -203,8 +217,9 @@ void main(){ float g=0.;
   ${glow ? `for(int i=0;i<SN-1;i++){ if((i+1)%${step}==0) continue;
     vec4 A=uSh[i],B=uSh[i+1]; vec2 d=B.xy-A.xy,q=vP.xy-A.xy; float t=clamp(dot(q,d)/max(dot(d,d),1e-5),0.,1.);
     float z=abs(mix(A.z,B.z,t)); g=max(g,(1.-smoothstep(0.,uS*.34,length(q-d*t)))*(1.-smoothstep(0.,uS*.9,z))); }` : 'g=uS*0.;'}
-  o=vec4(contact(vP,uSh,${step}),g,0.,1.); }`);
-    const quad = mesh(gl, { uv: [0, 0, 1, 0, 0, 1, 1, 1], idx: [0, 1, 2, 2, 1, 3] }), tex = gl.createTexture(), fbo = gl.createFramebuffer();
+  o=vec4(contact(vP,uSh,${step}),g,0.,1.); }`];
+export function shadowMap(gl, { w = 320, h = 160, ...cast }) {
+    const pass = program(gl, ...shadowSource(cast)), quad = mesh(gl, { uv: [0, 0, 1, 0, 0, 1, 1, 1], idx: [0, 1, 2, 2, 1, 3] }), tex = gl.createTexture(), fbo = gl.createFramebuffer();
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -222,12 +237,14 @@ void main(){ float g=0.;
 export const quality = { scale: 1 };
 const coarse = matchMedia('(pointer: coarse)').matches;
 
+export const context = (canvas) => canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+
 /** Base das cenas: contexto, tamanho, perda de contexto e visibilidade. */
 export class Stage {
     constructor(canvas, build, { maxDpr = 1.5, watch = true, budget = 3.2e6 } = {}) {
         this.canvas = canvas; this.build = build; this.budget = budget; this.maxDpr = coarse ? Math.min(maxDpr, 1.4) : maxDpr;
         this.visible = !watch; this.w = this.h = 0; this.ok = false;
-        const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+        const gl = context(canvas);
         if (!gl) return;
         this.gl = gl;
         const setup = () => {

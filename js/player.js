@@ -50,7 +50,8 @@ export function initPlayer() {
 
     audio.addEventListener('play', paint); audio.addEventListener('pause', paint);
     audio.addEventListener('ended', () => { wanted = true; load(track + 1); });
-    audio.addEventListener('loadedmetadata', () => { $('player-time-total').textContent = time(audio.duration); });
+    const total = () => { $('player-time-total').textContent = time(audio.duration); };
+    audio.addEventListener('loadedmetadata', total); total();   // em conexão rápida o áudio chega antes deste código
     audio.addEventListener('timeupdate', () => {
         if (!audio.duration) return;
         if (!seeking) bar.style.setProperty('--v', audio.currentTime / audio.duration);
